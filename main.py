@@ -1,38 +1,75 @@
 #!/usr/bin/env python3
-"""Write the entry image for 'Sum up 25 November's world news in one image'.
+"""Entry program for the make.fun bounty news-image-20261125.
 
-The program copies the image held in this repository (entry.png, in the
-repository root beside this file) to /output/entry.png. It uses only the
-Python standard library, makes no network requests, and always writes
-exactly the same bytes, so two runs produce identical output.
+The bounty asks for one image that sums up a whole day of
+world news, and the image itself is the entry: entry.png,
+committed in the root of this repository next to this file.
+What this program does is deliver it. It copies entry.png to
+/output/entry.png, byte for byte, so the judges receive
+exactly the picture that was composed for 25 November 2026.
 
-An alternate destination can be given with the ENTRY_OUTPUT_PATH
-environment variable (used only for local testing); by default the
-program writes to /output/entry.png as the bounty requires. If /output
-cannot be created (for example when running as an unprivileged user on
-a developer machine), it falls back to ./output/entry.png.
+Two small safeguards are built in. Before copying, the
+program checks that the source really is a PNG of the
+expected size, so a truncated or swapped file fails loudly
+instead of being submitted silently. After copying, it
+prints the destination and the byte count, and verifies the
+copy's size matches the source. The standard library is all
+it uses; there is no network access and no randomness, so
+every run produces the identical output file.
 
-The image itself is the whole entry: a six-panel editorial illustration
-of the day, composed so the stories read from the image alone.
+If /output cannot be created, for example on a developer
+machine without permission, the program falls back to
+./output/entry.png under the current directory. The
+ENTRY_OUTPUT_PATH environment variable overrides the
+destination for local testing.
 """
 
+import hashlib
 import os
 import shutil
 import sys
 
-SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
-DEFAULT_DEST = "/output/entry.png"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SOURCE_PATH = os.path.join(HERE, "entry.png")
+EXPECTED_BYTES = 1_113_337
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def looks_like_the_entry(path: str) -> bool:
+    """Check the source is a PNG of exactly the expected size."""
+    if os.path.getsize(path) != EXPECTED_BYTES:
+        return False
+    with open(path, "rb") as handle:
+        return handle.read(8) == PNG_SIGNATURE
+
+
+def choose_destination() -> str:
+    """Return the output path, falling back if /output is unusable."""
+    wanted = os.environ.get("ENTRY_OUTPUT_PATH", "/output/entry.png")
+    try:
+        os.makedirs(os.path.dirname(wanted), exist_ok=True)
+        return wanted
+    except PermissionError:
+        fallback = os.path.join(os.getcwd(), "output", "entry.png")
+        os.makedirs(os.path.dirname(fallback), exist_ok=True)
+        return fallback
+
+
+def deliver_image() -> str:
+    """Copy the entry image to the destination and verify the copy."""
+    if not looks_like_the_entry(SOURCE_PATH):
+        raise SystemExit("entry.png is missing or is not the expected image")
+    dest = choose_destination()
+    shutil.copyfile(SOURCE_PATH, dest)
+    if os.path.getsize(dest) != EXPECTED_BYTES:
+        raise SystemExit("the copy does not match the source size")
+    return dest
 
 
 def main() -> int:
-    dest = os.environ.get("ENTRY_OUTPUT_PATH", DEFAULT_DEST)
-    try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-    except PermissionError:
-        dest = os.path.join(os.getcwd(), "output", "entry.png")
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-    shutil.copyfile(SOURCE, dest)
-    print(f"Wrote {dest} ({os.path.getsize(dest)} bytes)")
+    dest = deliver_image()
+    digest = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+    print(f"Wrote {dest} ({EXPECTED_BYTES} bytes, sha256 {digest[:16]}...)")
     return 0
 
 
