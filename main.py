@@ -11,6 +11,9 @@ environment variable (used only for local testing); by default the
 program writes to /output/entry.png as the bounty requires. If /output
 cannot be created (for example when running as an unprivileged user on
 a developer machine), it falls back to ./output/entry.png.
+
+The image itself is the whole entry: a six-panel editorial illustration
+of the day, composed so the stories read from the image alone.
 """
 
 import os
