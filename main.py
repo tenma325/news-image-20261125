@@ -21,7 +21,9 @@ If /output cannot be created, for example on a developer
 machine without permission, the program falls back to
 ./output/entry.png under the current directory. The
 ENTRY_OUTPUT_PATH environment variable overrides the
-destination for local testing.
+destination for local testing, and the printed sha256
+prefix lets a human confirm at a glance that the delivered
+file is the composed image and not a placeholder.
 """
 
 import hashlib
